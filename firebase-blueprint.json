@@ -1,0 +1,737 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and display theme preferences for cross-device sync.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google email address of the user.",
+          "maxLength": 256
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the staff member.",
+          "maxLength": 200
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["hcmue-blue", "emerald-campus", "warm-ivory", "indigo-plum"],
+          "description": "Selected UI color theme."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["ownerId", "email", "displayName", "theme", "createdAt", "updatedAt"]
+    },
+    "CloudReport": {
+      "title": "CloudReport",
+      "description": "Synthesized postgraduate report record belonging to a signed-in user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "academicYear": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "semesterOrBatch": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "reportType": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "instructions": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Cần rà soát", "Đã duyệt"]
+        },
+        "hasTemplate": {
+          "type": "boolean"
+        },
+        "templateName": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "executiveSummary": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "sources": {
+          "type": "array"
+        },
+        "columns": {
+          "type": "array"
+        },
+        "rows": {
+          "type": "array"
+        },
+        "sheets": {
+          "type": "array"
+        },
+        "narrativeReport": {
+          "type": "object",
+          "description": "Structured formal HCMUE summary report & next-year proposals derived from report data."
+        },
+        "clientCreatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "clientUpdatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "title",
+        "academicYear",
+        "semesterOrBatch",
+        "reportType",
+        "instructions",
+        "status",
+        "hasTemplate",
+        "executiveSummary",
+        "sources",
+        "columns",
+        "rows",
+        "clientCreatedAt",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudVaultItem": {
+      "title": "CloudVaultItem",
+      "description": "Domain-classified master dataset saved in Kho Du lieu Tong.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "domain": {
+          "type": "string",
+          "enum": ["Tuyển sinh", "Quy mô đào tạo", "Đào tạo", "Bảo vệ", "Nghỉ học", "Tốt nghiệp"]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "academicYear": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "sourceNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "columns": {
+          "type": "array"
+        },
+        "rows": {
+          "type": "array"
+        },
+        "clientUpdatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "domain",
+        "title",
+        "academicYear",
+        "columns",
+        "rows",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudTemplate": {
+      "title": "CloudTemplate",
+      "description": "Original Excel/template binary encoded as base64 for cross-device export.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reportId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "base64": {
+          "type": "string",
+          "maxLength": 900000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "reportId",
+        "fileName",
+        "mimeType",
+        "base64",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedReportTemplate": {
+      "title": "SavedReportTemplate",
+      "description": "Reusable saved report template metadata and optional base64 binary in Kho Du lieu Tong.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "size": {
+          "type": "number"
+        },
+        "sheetNames": {
+          "type": "array"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "base64": {
+          "type": "string",
+          "maxLength": 900000
+        },
+        "clientUpdatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "name",
+        "category",
+        "fileName",
+        "mimeType",
+        "size",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomReportPreset": {
+      "title": "CustomReportPreset",
+      "description": "Reusable custom department/faculty report card synced per user account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "unitName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "accent": {
+          "type": "string",
+          "enum": ["blue", "teal", "amber", "violet", "emerald", "rose"]
+        },
+        "defaultReportType": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "defaultInstructions": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "linkedTemplateId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "linkedTemplateName": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "clientCreatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "clientUpdatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "title",
+        "unitName",
+        "accent",
+        "defaultReportType",
+        "defaultInstructions",
+        "clientCreatedAt",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SubmittedReport": {
+      "title": "SubmittedReport",
+      "description": "Snapshot of a report explicitly submitted by a faculty/department unit to the University (Trường).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceReportId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "submittedByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "submittedByEmail": { "type": "string", "format": "email", "maxLength": 256 },
+        "submittedByName": { "type": "string", "maxLength": 200 },
+        "unitName": { "type": "string", "maxLength": 200 },
+        "submitterNote": { "type": "string", "maxLength": 2000 },
+        "submissionStatus": {
+          "type": "string",
+          "enum": ["Đã nộp lên Trường", "Đã tiếp nhận", "Cần bổ sung"]
+        },
+        "schoolNote": { "type": "string", "maxLength": 2000 },
+        "reviewedByEmail": { "type": "string", "maxLength": 256 },
+        "reviewedAt": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 300 },
+        "academicYear": { "type": "string", "maxLength": 32 },
+        "semesterOrBatch": { "type": "string", "maxLength": 100 },
+        "reportType": { "type": "string", "maxLength": 120 },
+        "executiveSummary": { "type": "string", "maxLength": 10000 },
+        "sources": { "type": "array" },
+        "columns": { "type": "array" },
+        "rows": { "type": "array" },
+        "sheets": { "type": "array" },
+        "narrativeReport": { "type": "object" },
+        "hasTemplate": { "type": "boolean" },
+        "templateName": { "type": "string", "maxLength": 300 },
+        "isTruncated": { "type": "boolean" },
+        "clientSubmittedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "sourceReportId",
+        "submittedByUid",
+        "submittedByEmail",
+        "submittedByName",
+        "unitName",
+        "submissionStatus",
+        "title",
+        "academicYear",
+        "semesterOrBatch",
+        "reportType",
+        "executiveSummary",
+        "sources",
+        "columns",
+        "rows",
+        "hasTemplate",
+        "clientSubmittedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "University-level administrator allowlist entry.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 256 },
+        "role": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["email"]
+    },
+    "SyncChunk": {
+      "title": "SyncChunk",
+      "description": "Ordered slice of an oversized report, vault dataset, or binary template split cleanly across multiple Firestore documents for lossless cross-device sync.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "parentType": {
+          "type": "string",
+          "enum": ["report", "vault", "template", "savedTemplate"]
+        },
+        "parentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chunkIndex": {
+          "type": "integer"
+        },
+        "totalChunks": {
+          "type": "integer"
+        },
+        "payload": {
+          "type": "string",
+          "maxLength": 750000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "parentType",
+        "parentId",
+        "chunkIndex",
+        "totalChunks",
+        "payload",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Support request, technical bug report, or feature suggestion submitted by a unit to the University administrator.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByEmail": { "type": "string", "format": "email", "maxLength": 256 },
+        "createdByName": { "type": "string", "maxLength": 200 },
+        "unitName": { "type": "string", "maxLength": 200 },
+        "category": {
+          "type": "string",
+          "enum": ["Báo lỗi kỹ thuật", "Hỗ trợ sử dụng", "Đề xuất cải tiến"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["Bình thường", "Gấp"]
+        },
+        "subject": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "pageContext": { "type": "string", "maxLength": 120 },
+        "status": {
+          "type": "string",
+          "enum": ["Mới gửi", "Đang xử lý", "Đã giải quyết"]
+        },
+        "adminReply": { "type": "string", "maxLength": 2000 },
+        "repliedByEmail": { "type": "string", "maxLength": 256 },
+        "repliedAt": { "type": "string", "maxLength": 64 },
+        "clientCreatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "createdByUid",
+        "createdByEmail",
+        "createdByName",
+        "unitName",
+        "category",
+        "priority",
+        "subject",
+        "description",
+        "pageContext",
+        "status",
+        "clientCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AccessUser": {
+      "title": "AccessUser",
+      "description": "Account approval status, assigned unit, lock state, and session timestamps for Cách 1 approval-first access control.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 256 },
+        "displayName": { "type": "string", "maxLength": 200 },
+        "unitName": { "type": "string", "maxLength": 200 },
+        "requestNote": { "type": "string", "maxLength": 1000 },
+        "status": {
+          "type": "string",
+          "enum": ["Chờ duyệt", "Đang hoạt động", "Đã khóa"]
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "unit"]
+        },
+        "lockReason": { "type": "string", "maxLength": 500 },
+        "lastDevice": { "type": "string", "maxLength": 160 },
+        "lastLoginAt": { "type": "string", "maxLength": 64 },
+        "lastLogoutAt": { "type": "string", "maxLength": 64 },
+        "approvedByEmail": { "type": "string", "maxLength": 256 },
+        "approvedAt": { "type": "string", "maxLength": 64 },
+        "loginCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "unitName",
+        "status",
+        "role",
+        "lastLoginAt",
+        "loginCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AccessLog": {
+      "title": "AccessLog",
+      "description": "Immutable login/logout/approval/lock audit entry readable only by University administrators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 256 },
+        "userName": { "type": "string", "maxLength": 200 },
+        "unitName": { "type": "string", "maxLength": 200 },
+        "action": {
+          "type": "string",
+          "enum": [
+            "Đăng nhập",
+            "Đăng xuất",
+            "Yêu cầu cấp quyền",
+            "Phê duyệt",
+            "Khóa tài khoản",
+            "Mở khóa",
+            "Cập nhật đơn vị",
+            "Duyệt sẵn email"
+          ]
+        },
+        "deviceInfo": { "type": "string", "maxLength": 160 },
+        "note": { "type": "string", "maxLength": 500 },
+        "clientTimestamp": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userUid",
+        "userEmail",
+        "userName",
+        "unitName",
+        "action",
+        "deviceInfo",
+        "clientTimestamp",
+        "createdAt"
+      ]
+    },
+    "PreapprovedEmail": {
+      "title": "PreapprovedEmail",
+      "description": "Email pre-approved by the University administrator before first Google sign-in.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "unitName": { "type": "string", "maxLength": 200 },
+        "note": { "type": "string", "maxLength": 500 },
+        "status": {
+          "type": "string",
+          "enum": ["Duyệt sẵn", "Đã kích hoạt"]
+        },
+        "addedByEmail": { "type": "string", "maxLength": 256 },
+        "clientCreatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "email",
+        "unitName",
+        "status",
+        "addedByEmail",
+        "clientCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and theme preferences."
+    },
+    "/users/{userId}/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/CloudReport" },
+      "description": "Synthesized postgraduate reports owned by the user."
+    },
+    "/users/{userId}/vaultItems/{vaultId}": {
+      "schema": { "$ref": "#/entities/CloudVaultItem" },
+      "description": "Topic-split datasets in Kho Du lieu Tong owned by the user."
+    },
+    "/users/{userId}/templates/{reportId}": {
+      "schema": { "$ref": "#/entities/CloudTemplate" },
+      "description": "Original Excel template binaries linked to a user's report."
+    },
+    "/users/{userId}/savedTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/SavedReportTemplate" },
+      "description": "Reusable saved report templates owned by the user."
+    },
+    "/users/{userId}/customPresets/{presetId}": {
+      "schema": { "$ref": "#/entities/CustomReportPreset" },
+      "description": "Custom department/faculty report blueprints owned by the user."
+    },
+    "/users/{userId}/syncChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/SyncChunk" },
+      "description": "Multi-part chunks for large reports, vault tables, and templates synced losslessly across devices."
+    },
+    "/submittedReports/{submissionId}": {
+      "schema": { "$ref": "#/entities/SubmittedReport" },
+      "description": "Reports explicitly submitted by units to the University; readable by submitting unit and verified University admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminEntry" },
+      "description": "Server-managed University admin UID allowlist."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Support requests and bug reports isolated to the submitting user and University administrators."
+    },
+    "/accessUsers/{userId}": {
+      "schema": { "$ref": "#/entities/AccessUser" },
+      "description": "Approved, pending, and locked user accounts managed by University administrators."
+    },
+    "/accessLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AccessLog" },
+      "description": "Immutable login/logout and account moderation audit log readable only by University administrators."
+    },
+    "/preapprovedEmails/{emailId}": {
+      "schema": { "$ref": "#/entities/PreapprovedEmail" },
+      "description": "Admin-managed allowlist of pre-approved Google emails mapped to fixed unit names."
+    }
+  }
+}

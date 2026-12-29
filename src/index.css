@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+@layer base {
+  :root,
+  [data-theme="hcmue-blue"] {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Public Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    --theme-bg: #f4f6fa;
+    --theme-surface: #ffffff;
+    --theme-surface-muted: #f1f5f9;
+    --theme-border: #e2e8f0;
+    --theme-primary: #1e3a8a;
+    --theme-primary-hover: #172e6e;
+    --theme-primary-soft: #eff6ff;
+    --theme-primary-text: #1e3a8a;
+    --theme-table-head-bg: #1e3a8a;
+    --theme-table-head-text: #ffffff;
+    --theme-section-bg: #eff6ff;
+    --theme-section-text: #1e3a8a;
+
+    /* Module identity accents — muted academic tints with high-contrast text */
+    --mod-report-bg: #eef4ff;
+    --mod-report-border: #bfdbfe;
+    --mod-report-text: #1e3a8a;
+    --mod-report-accent: #1d4ed8;
+
+    --mod-vault-bg: #f0fdfa;
+    --mod-vault-border: #99f6e4;
+    --mod-vault-text: #0f766e;
+    --mod-vault-accent: #0d9488;
+
+    --mod-lifecycle-bg: #fffbeb;
+    --mod-lifecycle-border: #fde68a;
+    --mod-lifecycle-text: #b45309;
+    --mod-lifecycle-accent: #d97706;
+
+    --mod-survey-bg: #f5f3ff;
+    --mod-survey-border: #ddd6fe;
+    --mod-survey-text: #5b21b6;
+    --mod-survey-accent: #6d28d9;
+  }
+
+  [data-theme="emerald-campus"] {
+    --theme-bg: #f4f9f6;
+    --theme-surface: #ffffff;
+    --theme-surface-muted: #edf5f0;
+    --theme-border: #d7e7dd;
+    --theme-primary: #047857;
+    --theme-primary-hover: #065f46;
+    --theme-primary-soft: #ecfdf5;
+    --theme-primary-text: #065f46;
+    --theme-table-head-bg: #065f46;
+    --theme-table-head-text: #ffffff;
+    --theme-section-bg: #ecfdf5;
+    --theme-section-text: #065f46;
+  }
+
+  [data-theme="warm-ivory"] {
+    --theme-bg: #faf7f2;
+    --theme-surface: #ffffff;
+    --theme-surface-muted: #f4efe6;
+    --theme-border: #e7dfd1;
+    --theme-primary: #881337;
+    --theme-primary-hover: #6d0f2c;
+    --theme-primary-soft: #fff1f2;
+    --theme-primary-text: #881337;
+    --theme-table-head-bg: #7f1d1d;
+    --theme-table-head-text: #ffffff;
+    --theme-section-bg: #fef2f2;
+    --theme-section-text: #881337;
+  }
+
+  [data-theme="indigo-plum"] {
+    --theme-bg: #f7f6fc;
+    --theme-surface: #ffffff;
+    --theme-surface-muted: #f0eff9;
+    --theme-border: #e1dff2;
+    --theme-primary: #4338ca;
+    --theme-primary-hover: #3730a3;
+    --theme-primary-soft: #eef2ff;
+    --theme-primary-text: #3730a3;
+    --theme-table-head-bg: #3730a3;
+    --theme-table-head-text: #ffffff;
+    --theme-section-bg: #eef2ff;
+    --theme-section-text: #3730a3;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    color: #0f172a;
+    background-color: var(--theme-bg);
+    transition: background-color 180ms ease;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle scrollbars for dense academic tables and sidebar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}

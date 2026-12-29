@@ -1,0 +1,899 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function hasValidUserParent(userId) {
+      return isOwner(userId);
+    }
+
+    function isValidTheme(theme) {
+      return theme is string && theme in ['hcmue-blue', 'emerald-campus', 'warm-ivory', 'indigo-plum'];
+    }
+
+    function isValidReportStatus(status) {
+      return status is string && status in ['Cần rà soát', 'Đã duyệt'];
+    }
+
+    function isValidMasterDomain(domain) {
+      return domain is string && domain in ['Tuyển sinh', 'Quy mô đào tạo', 'Đào tạo', 'Bảo vệ', 'Nghỉ học', 'Tốt nghiệp'];
+    }
+
+    function isValidCustomAccent(accent) {
+      return accent is string && accent in ['blue', 'teal', 'amber', 'violet', 'emerald', 'rose'];
+    }
+
+    function isSchoolAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'banglv@hcmue.edu.vn' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidSubmissionStatus(status) {
+      return status is string && status in ['Đã nộp lên Trường', 'Đã tiếp nhận', 'Cần bổ sung'];
+    }
+
+    function isValidSupportCategory(category) {
+      return category is string && category in ['Báo lỗi kỹ thuật', 'Hỗ trợ sử dụng', 'Đề xuất cải tiến'];
+    }
+
+    function isValidSupportPriority(priority) {
+      return priority is string && priority in ['Bình thường', 'Gấp'];
+    }
+
+    function isValidSupportStatus(status) {
+      return status is string && status in ['Mới gửi', 'Đang xử lý', 'Đã giải quyết'];
+    }
+
+    function isValidAccessStatus(status) {
+      return status is string && status in ['Chờ duyệt', 'Đang hoạt động', 'Đã khóa'];
+    }
+
+    function isValidAccessRole(role) {
+      return role is string && role in ['admin', 'unit'];
+    }
+
+    function isValidAccessAction(action) {
+      return action is string && action in [
+        'Đăng nhập', 'Đăng xuất', 'Yêu cầu cấp quyền', 'Phê duyệt',
+        'Khóa tài khoản', 'Mở khóa', 'Cập nhật đơn vị', 'Duyệt sẵn email'
+      ];
+    }
+
+    function isValidPreapprovedStatus(status) {
+      return status is string && status in ['Duyệt sẵn', 'Đã kích hoạt'];
+    }
+
+    function preapprovedDocId() {
+      return request.auth.token.email.lower().replace('[^a-z0-9_\\-]', '_');
+    }
+
+    function hasActivePreapproval(incomingData) {
+      return request.auth.token.email is string &&
+        request.auth.token.email.size() <= 120 &&
+        exists(/databases/$(database)/documents/preapprovedEmails/$(preapprovedDocId())) &&
+        get(/databases/$(database)/documents/preapprovedEmails/$(preapprovedDocId())).data.email == request.auth.token.email.lower() &&
+        get(/databases/$(database)/documents/preapprovedEmails/$(preapprovedDocId())).data.status == 'Duyệt sẵn' &&
+        incomingData.unitName == get(/databases/$(database)/documents/preapprovedEmails/$(preapprovedDocId())).data.unitName &&
+        incomingData.approvedByEmail == get(/databases/$(database)/documents/preapprovedEmails/$(preapprovedDocId())).data.addedByEmail;
+    }
+
+    function isApprovedOrAdmin() {
+      return isSchoolAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/accessUsers/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/accessUsers/$(request.auth.uid)).data.status == 'Đang hoạt động'
+      );
+    }
+
+    // Entity validation blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'displayName', 'theme', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'email', 'displayName', 'theme', 'createdAt', 'updatedAt']) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.email is string && data.email.size() > 0 && data.email.size() <= 256 &&
+        data.displayName is string && data.displayName.size() <= 200 &&
+        isValidTheme(data.theme) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCloudReport(data, reportId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'title', 'academicYear', 'semesterOrBatch', 'reportType',
+          'instructions', 'status', 'hasTemplate', 'executiveSummary', 'sources',
+          'columns', 'rows', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'id', 'title', 'academicYear', 'semesterOrBatch', 'reportType',
+          'instructions', 'status', 'hasTemplate', 'templateName', 'executiveSummary', 'sources',
+          'columns', 'rows', 'sheets', 'narrativeReport', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.id) &&
+        data.id == reportId &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 300 &&
+        data.academicYear is string && data.academicYear.size() <= 32 &&
+        data.semesterOrBatch is string && data.semesterOrBatch.size() <= 100 &&
+        data.reportType is string && data.reportType.size() <= 120 &&
+        data.instructions is string && data.instructions.size() <= 5000 &&
+        isValidReportStatus(data.status) &&
+        data.hasTemplate is bool &&
+        (!('templateName' in data) || (data.templateName is string && data.templateName.size() <= 300)) &&
+        data.executiveSummary is string && data.executiveSummary.size() <= 10000 &&
+        data.sources is list && data.sources.size() <= 100 &&
+        (data.sources.size() == 0 || data.sources[0] is map) &&
+        data.columns is list && data.columns.size() <= 120 &&
+        (data.columns.size() == 0 || data.columns[0] is map) &&
+        data.rows is list && data.rows.size() <= 500 &&
+        (data.rows.size() == 0 || data.rows[0] is map) &&
+        (!('sheets' in data) || (data.sheets is list && data.sheets.size() <= 25 && (data.sheets.size() == 0 || data.sheets[0] is map))) &&
+        (!('narrativeReport' in data) || data.narrativeReport is map) &&
+        data.clientCreatedAt is string && data.clientCreatedAt.size() <= 64 &&
+        data.clientUpdatedAt is string && data.clientUpdatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCloudVaultItem(data, vaultId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'domain', 'title', 'academicYear',
+          'columns', 'rows', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'id', 'domain', 'title', 'academicYear', 'sourceNote',
+          'columns', 'rows', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.id) &&
+        data.id == vaultId &&
+        isValidMasterDomain(data.domain) &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 300 &&
+        data.academicYear is string && data.academicYear.size() <= 32 &&
+        (!('sourceNote' in data) || (data.sourceNote is string && data.sourceNote.size() <= 500)) &&
+        data.columns is list && data.columns.size() <= 120 &&
+        (data.columns.size() == 0 || data.columns[0] is map) &&
+        data.rows is list && data.rows.size() <= 500 &&
+        (data.rows.size() == 0 || data.rows[0] is map) &&
+        data.clientUpdatedAt is string && data.clientUpdatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCloudTemplate(data, reportId) {
+      return data.keys().hasAll([
+          'ownerId', 'reportId', 'fileName', 'mimeType', 'base64', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'reportId', 'fileName', 'mimeType', 'base64', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.reportId) &&
+        data.reportId == reportId &&
+        data.fileName is string && data.fileName.size() > 0 && data.fileName.size() <= 300 &&
+        data.mimeType is string && data.mimeType.size() <= 200 &&
+        data.base64 is string && data.base64.size() > 0 && data.base64.size() <= 1048576 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedReportTemplate(data, templateId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'name', 'category', 'fileName', 'mimeType', 'size',
+          'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'id', 'name', 'category', 'fileName', 'mimeType', 'size',
+          'sheetNames', 'notes', 'base64', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.id) &&
+        data.id == templateId &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 300 &&
+        data.category is string && data.category.size() > 0 && data.category.size() <= 120 &&
+        data.fileName is string && data.fileName.size() > 0 && data.fileName.size() <= 300 &&
+        data.mimeType is string && data.mimeType.size() <= 200 &&
+        data.size is number && data.size >= 0 && data.size <= 52428800 &&
+        (!('sheetNames' in data) || (data.sheetNames is list && data.sheetNames.size() <= 50 && (data.sheetNames.size() == 0 || (data.sheetNames[0] is string && data.sheetNames[0].size() <= 120)))) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        (!('base64' in data) || (data.base64 is string && data.base64.size() <= 1048576)) &&
+        data.clientUpdatedAt is string && data.clientUpdatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCustomReportPreset(data, presetId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'title', 'unitName', 'accent', 'defaultReportType',
+          'defaultInstructions', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'id', 'title', 'unitName', 'accent', 'defaultReportType',
+          'defaultInstructions', 'linkedTemplateId', 'linkedTemplateName',
+          'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.id) &&
+        data.id == presetId &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+        data.unitName is string && data.unitName.size() > 0 && data.unitName.size() <= 200 &&
+        isValidCustomAccent(data.accent) &&
+        data.defaultReportType is string && data.defaultReportType.size() > 0 && data.defaultReportType.size() <= 120 &&
+        data.defaultInstructions is string && data.defaultInstructions.size() <= 5000 &&
+        (!('linkedTemplateId' in data) || (data.linkedTemplateId is string && data.linkedTemplateId.size() <= 128 && isValidId(data.linkedTemplateId))) &&
+        (!('linkedTemplateName' in data) || (data.linkedTemplateName is string && data.linkedTemplateName.size() <= 300)) &&
+        data.clientCreatedAt is string && data.clientCreatedAt.size() <= 64 &&
+        data.clientUpdatedAt is string && data.clientUpdatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSyncChunk(data, chunkId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'parentType', 'parentId',
+          'chunkIndex', 'totalChunks', 'payload', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'id', 'parentType', 'parentId',
+          'chunkIndex', 'totalChunks', 'payload', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.id) &&
+        data.id == chunkId &&
+        data.parentType is string &&
+        data.parentType in ['report', 'vault', 'template', 'savedTemplate'] &&
+        isValidId(data.parentId) &&
+        data.chunkIndex is int &&
+        data.chunkIndex >= 0 &&
+        data.chunkIndex < 100 &&
+        data.totalChunks is int &&
+        data.totalChunks >= 1 &&
+        data.totalChunks <= 100 &&
+        data.chunkIndex < data.totalChunks &&
+        data.payload is string &&
+        data.payload.size() > 0 &&
+        data.payload.size() <= 750000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSubmittedReport(data, submissionId) {
+      return data.keys().hasAll([
+          'id', 'sourceReportId', 'submittedByUid', 'submittedByEmail', 'submittedByName',
+          'unitName', 'submissionStatus', 'title', 'academicYear', 'semesterOrBatch',
+          'reportType', 'executiveSummary', 'sources', 'columns', 'rows', 'hasTemplate',
+          'clientSubmittedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'sourceReportId', 'submittedByUid', 'submittedByEmail', 'submittedByName',
+          'unitName', 'submitterNote', 'submissionStatus', 'schoolNote', 'reviewedByEmail',
+          'reviewedAt', 'title', 'academicYear', 'semesterOrBatch', 'reportType',
+          'executiveSummary', 'sources', 'columns', 'rows', 'sheets', 'narrativeReport',
+          'hasTemplate', 'templateName', 'isTruncated', 'clientSubmittedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == submissionId &&
+        isValidId(data.sourceReportId) &&
+        isValidId(data.submittedByUid) &&
+        data.submittedByEmail is string && data.submittedByEmail.size() > 0 && data.submittedByEmail.size() <= 256 &&
+        data.submittedByName is string && data.submittedByName.size() <= 200 &&
+        data.unitName is string && data.unitName.size() > 0 && data.unitName.size() <= 200 &&
+        (!('submitterNote' in data) || (data.submitterNote is string && data.submitterNote.size() <= 2000)) &&
+        isValidSubmissionStatus(data.submissionStatus) &&
+        (!('schoolNote' in data) || (data.schoolNote is string && data.schoolNote.size() <= 2000)) &&
+        (!('reviewedByEmail' in data) || (data.reviewedByEmail is string && data.reviewedByEmail.size() <= 256)) &&
+        (!('reviewedAt' in data) || (data.reviewedAt is string && data.reviewedAt.size() <= 64)) &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 300 &&
+        data.academicYear is string && data.academicYear.size() <= 32 &&
+        data.semesterOrBatch is string && data.semesterOrBatch.size() <= 100 &&
+        data.reportType is string && data.reportType.size() <= 120 &&
+        data.executiveSummary is string && data.executiveSummary.size() <= 10000 &&
+        data.sources is list && data.sources.size() <= 100 &&
+        (data.sources.size() == 0 || data.sources[0] is map) &&
+        data.columns is list && data.columns.size() <= 120 &&
+        (data.columns.size() == 0 || data.columns[0] is map) &&
+        data.rows is list && data.rows.size() <= 500 &&
+        (data.rows.size() == 0 || data.rows[0] is map) &&
+        (!('sheets' in data) || (data.sheets is list && data.sheets.size() <= 25 && (data.sheets.size() == 0 || data.sheets[0] is map))) &&
+        (!('narrativeReport' in data) || data.narrativeReport is map) &&
+        data.hasTemplate is bool &&
+        (!('templateName' in data) || (data.templateName is string && data.templateName.size() <= 300)) &&
+        (!('isTruncated' in data) || data.isTruncated is bool) &&
+        data.clientSubmittedAt is string && data.clientSubmittedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSupportTicket(data, ticketId) {
+      return data.keys().hasAll([
+          'id', 'createdByUid', 'createdByEmail', 'createdByName', 'unitName',
+          'category', 'priority', 'subject', 'description', 'pageContext',
+          'status', 'clientCreatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'createdByUid', 'createdByEmail', 'createdByName', 'unitName',
+          'category', 'priority', 'subject', 'description', 'pageContext',
+          'status', 'adminReply', 'repliedByEmail', 'repliedAt',
+          'clientCreatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == ticketId &&
+        isValidId(data.createdByUid) &&
+        data.createdByEmail is string && data.createdByEmail.size() > 0 && data.createdByEmail.size() <= 256 &&
+        data.createdByName is string && data.createdByName.size() <= 200 &&
+        data.unitName is string && data.unitName.size() > 0 && data.unitName.size() <= 200 &&
+        isValidSupportCategory(data.category) &&
+        isValidSupportPriority(data.priority) &&
+        data.subject is string && data.subject.size() > 0 && data.subject.size() <= 200 &&
+        data.description is string && data.description.size() > 0 && data.description.size() <= 3000 &&
+        data.pageContext is string && data.pageContext.size() <= 120 &&
+        isValidSupportStatus(data.status) &&
+        (!('adminReply' in data) || (data.adminReply is string && data.adminReply.size() <= 2000)) &&
+        (!('repliedByEmail' in data) || (data.repliedByEmail is string && data.repliedByEmail.size() <= 256)) &&
+        (!('repliedAt' in data) || (data.repliedAt is string && data.repliedAt.size() <= 64)) &&
+        data.clientCreatedAt is string && data.clientCreatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAccessUser(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'unitName', 'status', 'role',
+          'lastLoginAt', 'loginCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'unitName', 'requestNote', 'status', 'role',
+          'lockReason', 'lastDevice', 'lastLoginAt', 'lastLogoutAt',
+          'approvedByEmail', 'approvedAt', 'loginCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.email is string && data.email.size() > 0 && data.email.size() <= 256 &&
+        data.displayName is string && data.displayName.size() <= 200 &&
+        data.unitName is string && data.unitName.size() <= 200 &&
+        (!('requestNote' in data) || (data.requestNote is string && data.requestNote.size() <= 1000)) &&
+        isValidAccessStatus(data.status) &&
+        isValidAccessRole(data.role) &&
+        (!('lockReason' in data) || (data.lockReason is string && data.lockReason.size() <= 500)) &&
+        (!('lastDevice' in data) || (data.lastDevice is string && data.lastDevice.size() <= 160)) &&
+        data.lastLoginAt is string && data.lastLoginAt.size() <= 64 &&
+        (!('lastLogoutAt' in data) || (data.lastLogoutAt is string && data.lastLogoutAt.size() <= 64)) &&
+        (!('approvedByEmail' in data) || (data.approvedByEmail is string && data.approvedByEmail.size() <= 256)) &&
+        (!('approvedAt' in data) || (data.approvedAt is string && data.approvedAt.size() <= 64)) &&
+        data.loginCount is int && data.loginCount >= 0 && data.loginCount <= 1000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAccessLog(data, logId) {
+      return data.keys().hasAll([
+          'id', 'userUid', 'userEmail', 'userName', 'unitName',
+          'action', 'deviceInfo', 'clientTimestamp', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userUid', 'userEmail', 'userName', 'unitName',
+          'action', 'deviceInfo', 'note', 'clientTimestamp', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == logId &&
+        isValidId(data.userUid) &&
+        data.userEmail is string && data.userEmail.size() > 0 && data.userEmail.size() <= 256 &&
+        data.userName is string && data.userName.size() <= 200 &&
+        data.unitName is string && data.unitName.size() <= 200 &&
+        isValidAccessAction(data.action) &&
+        data.deviceInfo is string && data.deviceInfo.size() <= 160 &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 500)) &&
+        data.clientTimestamp is string && data.clientTimestamp.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPreapprovedEmail(data, emailId) {
+      return data.keys().hasAll([
+          'id', 'email', 'unitName', 'status', 'addedByEmail',
+          'clientCreatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'email', 'unitName', 'note', 'status', 'addedByEmail',
+          'clientCreatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == emailId &&
+        data.email is string && data.email.size() > 3 && data.email.size() <= 120 &&
+        data.email == data.email.lower() &&
+        data.unitName is string && data.unitName.size() > 0 && data.unitName.size() <= 200 &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 500)) &&
+        isValidPreapprovedStatus(data.status) &&
+        data.addedByEmail is string && data.addedByEmail.size() > 0 && data.addedByEmail.size() <= 256 &&
+        data.clientCreatedAt is string && data.clientCreatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // User profile & PII isolation (approved accounts or admin only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId) && isApprovedOrAdmin() && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isApprovedOrAdmin() &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isApprovedOrAdmin() &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'theme', 'updatedAt']);
+      allow delete: if false;
+
+      // User reports subcollection
+      match /reports/{reportId} {
+        allow get: if isValidId(userId) && isValidId(reportId) && isOwner(userId) && isApprovedOrAdmin() && (resource == null || existing().ownerId == request.auth.uid) && hasValidUserParent(userId);
+        allow list: if isOwner(userId) && isApprovedOrAdmin() && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(reportId) &&
+          isOwner(userId) &&
+          isApprovedOrAdmin() &&
+          isValidCloudReport(incoming(), reportId) &&
+          hasValidUserParent(userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(reportId) &&
+          isOwner(userId) &&
+          isApprovedOrAdmin() &&
+          isValidCloudReport(incoming(), reportId) &&
+          hasValidUserParent(userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            // Action 1: Toggle approval status (allows unlocking an approved report back to review)
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'clientUpdatedAt', 'updatedAt']) ||
+            // Action 2: Edit or re-synthesize report contents when in review status
+            (
+              existing().status == 'Cần rà soát' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'academicYear', 'semesterOrBatch', 'reportType', 'instructions',
+                'status', 'hasTemplate', 'templateName', 'executiveSummary', 'sources',
+                'columns', 'rows', 'sheets', 'narrativeReport', 'clientUpdatedAt', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(reportId) && isOwner(userId) && isApprovedOrAdmin() && existing().ownerId == request.auth.uid && hasValidUserParent(userId);
+      }
+
+      // User Master Vault subcollection
+      match /vaultItems/{vaultId} {
+        allow get: if isValidId(userId) && isValidId(vaultId) && isOwner(userId) && isApprovedOrAdmin() && (resource == null || existing().ownerId == request.auth.uid) && hasValidUserParent(userId);
+        allow list: if isOwner(userId) && isApprovedOrAdmin() && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(vaultId) &&
+          isOwner(userId) &&
+          isApprovedOrAdmin() &&
+          isValidCloudVaultItem(incoming(), vaultId) &&
+          hasValidUserParent(userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(vaultId) &&
+          isOwner(userId) &&
+          isApprovedOrAdmin() &&
+          isValidCloudVaultItem(incoming(), vaultId) &&
+          hasValidUserParent(userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'domain', 'title', 'academicYear', 'sourceNote',
+            'columns', 'rows', 'clientUpdatedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(vaultId) && isOwner(userId) && isApprovedOrAdmin() && existing().ownerId == request.auth.uid && hasValidUserParent(userId);
+      }
+
+      // User Excel template binaries subcollection
+      match /templates/{reportId} {
+        allow get: if isValidId(userId) && isValidId(reportId) && isOwner(userId) && isApprovedOrAdmin() && (resource == null || existing().ownerId == request.auth.uid) && hasValidUserParent(userId);
+        allow list: if isOwner(userId) && isApprovedOrAdmin() && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(reportId) &&
+          isOwner(userId) &&
+          isApprovedOrAdmin() &&
+          isValidCloudTemplate(incoming(), reportId) &&
+          hasValidUserParent(userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(reportId) &&
+          isOwner(userId) &&
+          isApprovedOrAdmin() &&
+          isValidCloudTemplate(incoming(), reportId) &&
+          hasValidUserParent(userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().reportId == existing().reportId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'mimeType', 'base64', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(reportId) && isOwner(userId) && isApprovedOrAdmin() && existing().ownerId == request.auth.uid && hasValidUserParent(userId);
+      }
+
+      // User reusable report template library subcollection
+      match /savedTemplates/{templateId} {
+        allow get: if isValidId(userId) && isValidId(templateId) && isOwner(userId) && isApprovedOrAdmin() && (resource == null || existing().ownerId == request.auth.uid) && hasValidUserParent(userId);
+        allow list: if isOwner(userId) && isApprovedOrAdmin() && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(templateId) &&
+          isOwner(userId) &&
+          isApprovedOrAdmin() &&
+          isValidSavedReportTemplate(incoming(), templateId) &&
+          hasValidUserParent(userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(templateId) &&
+          isOwner(userId) &&
+          isApprovedOrAdmin() &&
+          isValidSavedReportTemplate(incoming(), templateId) &&
+          hasValidUserParent(userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'fileName', 'mimeType', 'size',
+            'sheetNames', 'notes', 'base64', 'clientUpdatedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(templateId) && isOwner(userId) && isApprovedOrAdmin() && existing().ownerId == request.auth.uid && hasValidUserParent(userId);
+      }
+
+      // User custom report blueprints subcollection (owner-isolated)
+      match /customPresets/{presetId} {
+        allow get: if isValidId(userId) && isValidId(presetId) && isOwner(userId) && isApprovedOrAdmin() && (resource == null || existing().ownerId == request.auth.uid) && hasValidUserParent(userId);
+        allow list: if isOwner(userId) && isApprovedOrAdmin() && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(presetId) &&
+          isOwner(userId) &&
+          isApprovedOrAdmin() &&
+          isValidCustomReportPreset(incoming(), presetId) &&
+          hasValidUserParent(userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(presetId) &&
+          isOwner(userId) &&
+          isApprovedOrAdmin() &&
+          isValidCustomReportPreset(incoming(), presetId) &&
+          hasValidUserParent(userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'unitName', 'accent', 'defaultReportType', 'defaultInstructions',
+            'linkedTemplateId', 'linkedTemplateName', 'clientUpdatedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(presetId) && isOwner(userId) && isApprovedOrAdmin() && existing().ownerId == request.auth.uid && hasValidUserParent(userId);
+      }
+
+      // Ordered multi-part chunks for large reports, vault tables, and binary templates
+      match /syncChunks/{chunkId} {
+        allow get: if isValidId(userId) && isValidId(chunkId) && isOwner(userId) && isApprovedOrAdmin() && (resource == null || existing().ownerId == request.auth.uid) && hasValidUserParent(userId);
+        allow list: if isOwner(userId) && isApprovedOrAdmin() && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(chunkId) &&
+          isOwner(userId) &&
+          isApprovedOrAdmin() &&
+          isValidSyncChunk(incoming(), chunkId) &&
+          hasValidUserParent(userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(chunkId) &&
+          isOwner(userId) &&
+          isApprovedOrAdmin() &&
+          isValidSyncChunk(incoming(), chunkId) &&
+          hasValidUserParent(userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().parentType == existing().parentType &&
+          incoming().parentId == existing().parentId &&
+          incoming().chunkIndex == existing().chunkIndex &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['totalChunks', 'payload', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(chunkId) && isOwner(userId) && isApprovedOrAdmin() && existing().ownerId == request.auth.uid && hasValidUserParent(userId);
+      }
+    }
+
+    // Reports explicitly submitted by units to the University (Trường)
+    match /submittedReports/{submissionId} {
+      allow get: if isValidId(submissionId) && isApprovedOrAdmin() && (
+        isSchoolAdmin() ||
+        resource == null ||
+        existing().submittedByUid == request.auth.uid
+      );
+      allow list: if isApprovedOrAdmin() && (
+        isSchoolAdmin() ||
+        resource.data.submittedByUid == request.auth.uid
+      );
+      allow create: if isValidId(submissionId) &&
+        isApprovedOrAdmin() &&
+        isValidSubmittedReport(incoming(), submissionId) &&
+        incoming().submittedByUid == request.auth.uid &&
+        incoming().submissionStatus == 'Đã nộp lên Trường' &&
+        !('schoolNote' in incoming()) &&
+        !('reviewedByEmail' in incoming()) &&
+        !('reviewedAt' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(submissionId) &&
+        isApprovedOrAdmin() &&
+        isValidSubmittedReport(incoming(), submissionId) &&
+        incoming().id == existing().id &&
+        incoming().sourceReportId == existing().sourceReportId &&
+        incoming().submittedByUid == existing().submittedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action 1 (Tier 1 - University Admin): accept or request revision with note
+          (
+            isSchoolAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'submissionStatus', 'schoolNote', 'reviewedByEmail', 'reviewedAt', 'updatedAt'
+            ])
+          ) ||
+          // Action 2 (Tier 2 - Submitting Unit): resubmit updated snapshot before acceptance
+          (
+            existing().submittedByUid == request.auth.uid &&
+            existing().submissionStatus in ['Đã nộp lên Trường', 'Cần bổ sung'] &&
+            incoming().submissionStatus == 'Đã nộp lên Trường' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'submittedByEmail', 'submittedByName', 'unitName', 'submitterNote',
+              'submissionStatus', 'title', 'academicYear', 'semesterOrBatch',
+              'reportType', 'executiveSummary', 'sources', 'columns', 'rows',
+              'sheets', 'narrativeReport', 'hasTemplate', 'templateName',
+              'isTruncated', 'clientSubmittedAt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(submissionId) && isApprovedOrAdmin() && (
+        isSchoolAdmin() ||
+        (existing().submittedByUid == request.auth.uid && existing().submissionStatus != 'Đã tiếp nhận')
+      );
+    }
+
+    // Server-managed admin allowlist (no client writes)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isVerifiedUser() && (request.auth.uid == adminId || isSchoolAdmin());
+      allow list: if false;
+      allow write: if false;
+    }
+
+    // Support requests & bug reports (approved accounts + University admin)
+    match /supportTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isApprovedOrAdmin() && (
+        isSchoolAdmin() ||
+        resource == null ||
+        existing().createdByUid == request.auth.uid
+      );
+      allow list: if isApprovedOrAdmin() && (
+        isSchoolAdmin() ||
+        resource.data.createdByUid == request.auth.uid
+      );
+      allow create: if isValidId(ticketId) &&
+        isApprovedOrAdmin() &&
+        isValidSupportTicket(incoming(), ticketId) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().status == 'Mới gửi' &&
+        !('adminReply' in incoming()) &&
+        !('repliedByEmail' in incoming()) &&
+        !('repliedAt' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(ticketId) &&
+        isApprovedOrAdmin() &&
+        isValidSupportTicket(incoming(), ticketId) &&
+        incoming().id == existing().id &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Tier 1 (University Admin): update status & send reply
+          (
+            isSchoolAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'adminReply', 'repliedByEmail', 'repliedAt', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2 (Submitting Unit): edit ticket details while still unreviewed
+          (
+            existing().createdByUid == request.auth.uid &&
+            existing().status == 'Mới gửi' &&
+            incoming().status == 'Mới gửi' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'unitName', 'category', 'priority', 'subject', 'description', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(ticketId) && isApprovedOrAdmin() && (
+        isSchoolAdmin() ||
+        (existing().createdByUid == request.auth.uid && existing().status == 'Mới gửi')
+      );
+    }
+
+    // Approval-first account registry (Cách 1)
+    match /accessUsers/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && (
+        isSchoolAdmin() ||
+        request.auth.uid == userId
+      );
+      allow list: if isSchoolAdmin();
+      allow create: if isValidId(userId) &&
+        isVerifiedUser() &&
+        request.auth.uid == userId &&
+        isValidAccessUser(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (isSchoolAdmin() && incoming().status == 'Đang hoạt động' && incoming().role == 'admin') ||
+          (
+            incoming().status == 'Đang hoạt động' &&
+            incoming().role == 'unit' &&
+            !('lockReason' in incoming()) &&
+            hasActivePreapproval(incoming())
+          ) ||
+          (
+            incoming().status == 'Chờ duyệt' &&
+            incoming().role == 'unit' &&
+            !('lockReason' in incoming()) &&
+            !('approvedByEmail' in incoming()) &&
+            !('approvedAt' in incoming())
+          )
+        );
+      allow update: if isValidId(userId) &&
+        isVerifiedUser() &&
+        isValidAccessUser(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Tier 1 (University Admin): approve, lock, unlock, assign fixed unitName (cannot lock/demote self)
+          (
+            isSchoolAdmin() &&
+            (userId != request.auth.uid || (incoming().status == 'Đang hoạt động' && incoming().role == 'admin')) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'role', 'unitName', 'lockReason', 'approvedByEmail', 'approvedAt',
+              'displayName', 'email', 'lastLoginAt', 'lastLogoutAt', 'lastDevice', 'loginCount', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2a (Pending owner): update requested unit info & session timestamps
+          (
+            request.auth.uid == userId &&
+            existing().status == 'Chờ duyệt' &&
+            incoming().status == 'Chờ duyệt' &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'email', 'unitName', 'requestNote',
+              'lastLoginAt', 'lastLogoutAt', 'lastDevice', 'loginCount', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2b (Pending owner activating via verified admin PreapprovedEmail entry)
+          (
+            request.auth.uid == userId &&
+            existing().status == 'Chờ duyệt' &&
+            incoming().status == 'Đang hoạt động' &&
+            incoming().role == existing().role &&
+            hasActivePreapproval(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'unitName', 'approvedByEmail', 'approvedAt',
+              'displayName', 'email', 'lastLoginAt', 'lastDevice', 'loginCount', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2c (Active owner): heartbeat login/logout timestamps only (unitName locked by admin)
+          (
+            request.auth.uid == userId &&
+            existing().status == 'Đang hoạt động' &&
+            incoming().status == 'Đang hoạt động' &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'email', 'lastLoginAt', 'lastLogoutAt', 'lastDevice', 'loginCount', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isSchoolAdmin() && userId != request.auth.uid;
+    }
+
+    // Immutable audit trail of logins, logouts, approvals, and locks
+    match /accessLogs/{logId} {
+      allow get: if isValidId(logId) && isSchoolAdmin();
+      allow list: if isSchoolAdmin();
+      allow create: if isValidId(logId) &&
+        isVerifiedUser() &&
+        isValidAccessLog(incoming(), logId) &&
+        incoming().createdAt == request.time &&
+        (
+          isSchoolAdmin() ||
+          (
+            incoming().userUid == request.auth.uid &&
+            incoming().action in ['Đăng nhập', 'Đăng xuất', 'Yêu cầu cấp quyền', 'Duyệt sẵn email']
+          )
+        );
+      allow update: if false;
+      allow delete: if isSchoolAdmin();
+    }
+
+    // Admin-only pre-approved email allowlist (before a user's first Google sign-in)
+    match /preapprovedEmails/{emailId} {
+      allow get: if isValidId(emailId) && isVerifiedUser() && (
+        isSchoolAdmin() ||
+        resource == null ||
+        (request.auth.token.email is string && existing().email == request.auth.token.email.lower())
+      );
+      allow list: if isSchoolAdmin();
+      allow create: if isValidId(emailId) &&
+        isSchoolAdmin() &&
+        isValidPreapprovedEmail(incoming(), emailId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(emailId) &&
+        isValidPreapprovedEmail(incoming(), emailId) &&
+        incoming().id == existing().id &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isSchoolAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'unitName', 'note', 'status', 'addedByEmail', 'updatedAt'
+            ])
+          ) ||
+          (
+            isVerifiedUser() &&
+            request.auth.token.email is string &&
+            existing().email == request.auth.token.email.lower() &&
+            existing().status == 'Duyệt sẵn' &&
+            incoming().status == 'Đã kích hoạt' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(emailId) && isSchoolAdmin();
+    }
+  }
+}

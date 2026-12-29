@@ -1,0 +1,6 @@
+{
+  "name": "Tổng hợp Báo cáo SĐH - ĐHSP TP.HCM",
+  "description": "Hệ thống tự động tổng hợp, đối chiếu báo cáo, lưu trữ lịch sử theo năm học và xuất tệp đa định dạng dành cho Phòng Sau đại học - Trường Đại học Sư phạm TP.HCM.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
